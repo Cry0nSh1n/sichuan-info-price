@@ -312,6 +312,95 @@ def check_credentials():
     return True
 
 
+def first_run_wizard():
+    """首次启动交互向导：让用户选择下载范围"""
+    marker = os.path.join(os.path.dirname(__file__), "data", ".setup_done")
+    if os.path.exists(marker):
+        return  # 已完成过首次设置，跳过
+
+    print()
+    print("=" * 62)
+    print("  欢迎使用四川省建设工程信息价汇总系统！")
+    print("=" * 62)
+    print()
+    print("  检测到宏业N10已安装，是否现在下载信息价数据？")
+    print()
+    print("  [1] 下载全部信息价（推荐，覆盖所有城市）")
+    print("  [2] 选择特定城市下载")
+    print("  [3] 稍后再说")
+    print()
+
+    choice = input("  请选择 [1/2/3]: ").strip()
+
+    if choice == "1":
+        print("\n  开始下载全部信息价...\n")
+        run_n10_collect()
+
+    elif choice == "2":
+        try:
+            from collectors.hongye_n10 import HongyeN10Collector
+            collector = HongyeN10Collector()
+            periods = collector.list_all_periods()
+            cities = collector.get_cities_summary(periods)
+
+            print()
+            print("  可用城市列表：")
+            print("  " + "-" * 55)
+            print(f"  {'序号':>4s}  {'城市':12s}  {'总期数':>6s}  {'已下载':>6s}")
+            print("  " + "-" * 55)
+
+            for i, c in enumerate(cities, 1):
+                print(
+                    f"  {i:4d}  {c['city_name']:12s}  "
+                    f"{c['total']:6d}  {c['downloaded']:6d}"
+                )
+            print("  " + "-" * 55)
+
+            sel = input(
+                "\n  输入城市序号（多个用逗号分隔，如 1,3,5）: "
+            ).strip()
+            if not sel:
+                print("  未选择任何城市，跳过下载")
+            else:
+                try:
+                    indices = [int(x.strip()) for x in sel.split(",")]
+                    selected = [cities[i - 1] for i in indices
+                                if 1 <= i <= len(cities)]
+
+                    if not selected:
+                        print("  无效选择，跳过下载")
+                    else:
+                        print(f"\n  已选择: {', '.join(c['city_name'] for c in selected)}")
+                        print()
+                        city_codes = [c['city_code'] for c in selected]
+                        collector.download_missing(
+                            periods=periods, city_codes=city_codes
+                        )
+                        print("\n  下载完成，正在写入数据库...")
+                        run_n10_collect(
+                            cities=[c['city_name'] for c in selected]
+                        )
+                except (ValueError, IndexError) as e:
+                    print(f"  输入错误: {e}，跳过下载")
+
+        except (FileNotFoundError, ImportError) as e:
+            print(f"  错误: {e}")
+
+    elif choice == "3":
+        print("\n  稍后可通过以下命令手动下载：")
+        print("    python main.py --n10          # 全量下载")
+        print("    python batch_download_n10.py  # 独立下载工具")
+
+    else:
+        print("  无效选择，跳过")
+
+    # 写入标记文件，不再重复询问
+    os.makedirs(os.path.dirname(marker), exist_ok=True)
+    with open(marker, "w") as f:
+        f.write(datetime.now().isoformat())
+    print()
+
+
 def run_daemon():
     """月度定时采集守护进程
     
@@ -440,7 +529,22 @@ def main():
     # 确保数据库已初始化
     init_database()
     init_cities(CITY_SOURCES)
-    
+
+    # 首次启动：检测N10，弹出下载向导（仅在没有明确命令参数时）
+    no_wizard_args = {
+        'status', 'export', 'sources', 'init', 'setup', 'web'
+    }
+    needs_wizard = not any(getattr(args, a, None) for a in no_wizard_args)
+    if needs_wizard:
+        # 只有检测到N10存在时才显示向导
+        try:
+            from collectors.hongye_n10 import HongyeN10Collector
+            _n10 = HongyeN10Collector()
+            if _n10.local_master.exists():
+                first_run_wizard()
+        except (FileNotFoundError, ImportError):
+            pass  # 没有N10，不显示向导
+
     if args.setup:
         setup_lingcai()
     elif args.n10:

@@ -207,16 +207,45 @@ class HongyeN10Collector:
 
         return qkid, 'fail', "未知错误"
 
+    # ── 获取城市分组摘要（用于交互式选择）──────────────────────
+    def get_cities_summary(self, periods=None):
+        """
+        按城市分组统计，返回 [(city_code, city_name, total, downloaded)] 列表。
+        """
+        if periods is None:
+            periods = self.list_all_periods()
+
+        city_stats = {}
+        for p in periods:
+            code = p['city_code']
+            if code not in city_stats:
+                city_stats[code] = {
+                    'city_code': code,
+                    'city_name': p['city_name'],
+                    'total': 0,
+                    'downloaded': 0,
+                }
+            city_stats[code]['total'] += 1
+            if p['already_downloaded']:
+                city_stats[code]['downloaded'] += 1
+
+        return sorted(city_stats.values(), key=lambda x: x['city_name'])
+
     # ── 批量下载缺失数据 ──────────────────────────────────────
-    def download_missing(self, periods=None, max_workers=MAX_WORKERS):
+    def download_missing(self, periods=None, max_workers=MAX_WORKERS,
+                          city_codes=None):
         """
         下载 periods 中尚未下载的期刊。
+        city_codes: 可选，只下载指定城市代码的数据。
         返回 (downloaded_count, failed_list)
         """
         if periods is None:
             periods = self.list_all_periods()
 
         pending = [p for p in periods if not p['already_downloaded']]
+        if city_codes:
+            codes = set(city_codes)
+            pending = [p for p in pending if p['city_code'] in codes]
         total   = len(pending)
         print(f"[N10] 待下载 {total} 个期刊")
 

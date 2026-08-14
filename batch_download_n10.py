@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # === 配置 ===
 BASE_URL = "http://www.hysware.com:902/"
-INSTALL_DIR = Path(__file__).parent
+INSTALL_DIR = Path(r"D:\工作\清单计价专家N10")
 DB_DIR = INSTALL_DIR / "DATABASE"
 LOCAL_MASTER = DB_DIR / "LOCALMASTER.DB3"
 MATERI_DIR = DB_DIR / "MATERINfOPRICEDB"
