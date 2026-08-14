@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>四川信息价 - 建设工程信息价汇总系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://cdn.tailwindcss.com" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+<body class="bg-gray-50 min-w-[1200px]">
+    <!-- 顶部导航栏 -->
+    <header id="header" class="header">
+        <div class="header-inner">
+            <div class="flex items-center space-x-2 cursor-pointer" onclick="router.navigate('/home')">
+                <div class="logo-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <span class="logo-text">四川信息价</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="#/home" class="nav-item active" data-page="home">
+                    <i class="fas fa-home"></i><span>首页</span>
+                </a>
+                <a href="#/search" class="nav-item" data-page="search">
+                    <i class="fas fa-search"></i><span>价格查询</span>
+                </a>
+                <a href="#/compare" class="nav-item" data-page="compare">
+                    <i class="fas fa-chart-bar"></i><span>价格指数</span>
+                </a>
+                <a href="#/compare" class="nav-item" data-page="compare">
+                    <i class="fas fa-balance-scale"></i><span>比价分析</span>
+                </a>
+                <a href="#/workspace" class="nav-item" data-page="workspace">
+                    <i class="fas fa-th-large"></i><span>工作台</span>
+                </a>
+            </nav>
+            <div class="header-actions">
+                <button class="icon-btn" onclick="router.navigate('/search')" title="全局搜索">
+                    <i class="fas fa-search"></i>
+                </button>
+                <button class="icon-btn" onclick="router.navigate('/workspace')" title="工作台">
+                    <i class="fas fa-user-circle"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区域 -->
+    <main id="app" class="main-content">
+        <!-- 首页 -->
+        <div id="page-home" class="page hidden">
+            <div class="home-hero">
+                <div class="hero-content">
+                    <h1 class="hero-title">四川省建设工程信息价查询</h1>
+                    <p class="hero-subtitle">覆盖全省21个市州 · 实时更新 · 专业权威</p>
+                    <div class="search-box-large">
+                        <i class="fas fa-search search-icon-large"></i>
+                        <input type="text" id="home-search-input" class="search-input-large" placeholder="输入材料名称查询信息价..." onkeypress="if(event.key==='Enter')homeSearch()">
+                        <button class="search-btn-large" onclick="homeSearch()">
+                            <i class="fas fa-search"></i> 搜索
+                        </button>
+                    </div>
+                    <div class="hot-tags" id="hot-materials">
+                        <span class="hot-label">热门搜索：</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="home-body">
+                <div class="home-left-sidebar">
+                    <div class="sidebar-card">
+                        <h3 class="sidebar-title"><i class="fas fa-map-marker-alt"></i> 各市州数据状态</h3>
+                        <div class="city-list" id="city-list">
+                            <div class="loading-skeleton"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="home-center">
+                    <div class="category-cards" id="category-cards">
+                        <div class="category-card" onclick="searchByCategory('土建')">
+                            <div class="category-icon"><i class="fas fa-building"></i></div>
+                            <div class="category-info">
+                                <h4>土建材料</h4>
+                                <p id="cat-tj-count">--</p>
+                            </div>
+                            <i class="fas fa-chevron-right category-arrow"></i>
+                        </div>
+                        <div class="category-card" onclick="searchByCategory('安装')">
+                            <div class="category-icon"><i class="fas fa-wrench"></i></div>
+                            <div class="category-info">
+                                <h4>安装材料</h4>
+                                <p id="cat-az-count">--</p>
+                            </div>
+                            <i class="fas fa-chevron-right category-arrow"></i>
+                        </div>
+                        <div class="category-card" onclick="searchByCategory('市政')">
+                            <div class="category-icon"><i class="fas fa-road"></i></div>
+                            <div class="category-info">
+                                <h4>市政材料</h4>
+                                <p id="cat-sz-count">--</p>
+                            </div>
+                            <i class="fas fa-chevron-right category-arrow"></i>
+                        </div>
+                        <div class="category-card" onclick="searchByCategory('人工')">
+                            <div class="category-icon"><i class="fas fa-hard-hat"></i></div>
+                            <div class="category-info">
+                                <h4>人工单价</h4>
+                                <p id="cat-rg-count">--</p>
+                            </div>
+                            <i class="fas fa-chevron-right category-arrow"></i>
+                        </div>
+                        <div class="category-card" onclick="searchByCategory('机械')">
+                            <div class="category-icon"><i class="fas fa-truck-monster"></i></div>
+                            <div class="category-info">
+                                <h4>机械台班</h4>
+                                <p id="cat-jx-count">--</p>
+                            </div>
+                            <i class="fas fa-chevron-right category-arrow"></i>
+                        </div>
+                    </div>
+
+                    <div class="data-overview" id="data-overview">
+                        <div class="overview-card">
+                            <div class="overview-number" id="total-records">--</div>
+                            <div class="overview-label">数据库总记录</div>
+                        </div>
+                        <div class="overview-card">
+                            <div class="overview-number" id="total-cities">--</div>
+                            <div class="overview-label">覆盖市州数</div>
+                        </div>
+                        <div class="overview-card">
+                            <div class="overview-number" id="latest-issue">--</div>
+                            <div class="overview-label">最新期刊</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="home-right-sidebar">
+                    <div class="sidebar-card">
+                        <h3 class="sidebar-title"><i class="fas fa-bullhorn"></i> 最近采集公告</h3>
+                        <div class="announcement-list" id="recent-issues">
+                            <div class="loading-skeleton"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
+                        </div>
+                    </div>
+                    <div class="sidebar-card">
+                        <h3 class="sidebar-title"><i class="fas fa-chart-line"></i> 价格涨跌速览</h3>
+                        <div class="price-changes" id="price-changes">
+                            <div class="loading-skeleton"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 价格查询页 -->
+        <div id="page-search" class="page hidden">
+            <div class="search-header">
+                <div class="search-bar-container">
+                    <div class="search-bar">
+                        <i class="fas fa-search search-bar-icon"></i>
+                        <input type="text" id="search-input" class="search-bar-input" placeholder="输入材料名称查询信息价...">
+                        <div class="search-mode-toggle">
+                            <label class="mode-label">
+                                <input type="radio" name="searchMode" value="fuzzy" checked> 模糊
+                            </label>
+                            <label class="mode-label">
+                                <input type="radio" name="searchMode" value="exact"> 精确
+                            </label>
+                        </div>
+                        <button class="search-bar-btn" onclick="performSearch()">
+                            <i class="fas fa-search"></i> 搜索
+                        </button>
+                    </div>
+                </div>
+                <div class="filter-toolbar">
+                    <div class="filter-group">
+                        <label>地区：</label>
+                        <select id="filter-city" class="filter-select" onchange="performSearch()">
+                            <option value="">全部地区</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>排序：</label>
+                        <select id="filter-sort" class="filter-select" onchange="performSearch()">
+                            <option value="name">按名称</option>
+                            <option value="price_asc">价格升序</option>
+                            <option value="price_desc">价格降序</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>价格类型：</label>
+                        <select id="filter-price-type" class="filter-select" onchange="performSearch()">
+                            <option value="">全部</option>
+                            <option value="with_tax">含税价</option>
+                            <option value="without_tax">不含税价</option>
+                        </select>
+                    </div>
+                    <div class="filter-result-count">
+                        共 <span id="search-result-count">0</span> 条结果
+                    </div>
+                </div>
+            </div>
+
+            <div class="search-results-container">
+                <div class="results-table-wrapper">
+                    <table class="data-table" id="search-results-table">
+                        <thead>
+                            <tr>
+                                <th class="col-name">材料名称</th>
+                                <th class="col-spec">规格型号</th>
+                                <th class="col-unit">单位</th>
+                                <th class="col-price">不含税价(元)</th>
+                                <th class="col-price">含税价(元)</th>
+                                <th class="col-city">地区</th>
+                                <th class="col-date">发布时间</th>
+                                <th class="col-action">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="search-results-body">
+                            <tr><td colspan="8" class="empty-state">请输入关键词开始搜索</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination-container" id="search-pagination"></div>
+            </div>
+        </div>
+
+        <!-- 材料详情页 -->
+        <div id="page-detail" class="page hidden">
+            <div class="detail-container">
+                <div class="breadcrumb" id="detail-breadcrumb">
+                    <a href="#/home">首页</a> / <a href="#/search">价格查询</a> / <span id="breadcrumb-material">材料详情</span>
+                </div>
+
+                <div class="detail-info-card" id="detail-info-card">
+                    <div class="detail-header-row">
+                        <h2 class="detail-material-name" id="detail-name">--</h2>
+                        <div class="detail-actions">
+                            <button class="action-btn" onclick="favoriteCurrentMaterial()" title="收藏">
+                                <i class="far fa-star"></i> 收藏
+                            </button>
+                            <button class="action-btn" onclick="addToCompare()" title="加入比价">
+                                <i class="fas fa-balance-scale"></i> 加入比价
+                            </button>
+                            <button class="action-btn" onclick="addToPriceList()" title="添加到价目表">
+                                <i class="fas fa-list"></i> 添加到价目表
+                            </button>
+                        </div>
+                    </div>
+                    <div class="detail-meta-grid" id="detail-meta">
+                        <div class="meta-item"><span class="meta-label">规格型号：</span><span id="detail-spec">--</span></div>
+                        <div class="meta-item"><span class="meta-label">单位：</span><span id="detail-unit">--</span></div>
+                        <div class="meta-item"><span class="meta-label">当期不含税价：</span><span class="price-highlight" id="detail-price-notax">--</span></div>
+                        <div class="meta-item"><span class="meta-label">当期含税价：</span><span class="price-highlight" id="detail-price-tax">--</span></div>
+                        <div class="meta-item"><span class="meta-label">数据来源：</span><span id="detail-source">--</span></div>
+                        <div class="meta-item"><span class="meta-label">发布时间：</span><span id="detail-date">--</span></div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="section-header">
+                        <h3><i class="fas fa-chart-line"></i> 价格走势图</h3>
+                        <div class="chart-controls">
+                            <button class="chart-toggle active" data-type="with_tax" onclick="switchChartType('with_tax')">含税价</button>
+                            <button class="chart-toggle" data-type="without_tax" onclick="switchChartType('without_tax')">不含税价</button>
+                        </div>
+                    </div>
+                    <div class="chart-container" id="trend-chart"></div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="section-header">
+                        <h3><i class="fas fa-history"></i> 历史价格</h3>
+                    </div>
+                    <div class="results-table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>日期</th>
+                                    <th>地区</th>
+                                    <th>不含税价(元)</th>
+                                    <th>含税价(元)</th>
+                                    <th>涨跌幅</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body">
+                                <tr><td colspan="5" class="empty-state">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 比价分析页 -->
+        <div id="page-compare" class="page hidden">
+            <div class="compare-container">
+                <div class="compare-header">
+                    <h2 class="page-title"><i class="fas fa-balance-scale"></i> 比价分析</h2>
+                    <div class="compare-input-area">
+                        <div class="compare-input-wrapper">
+                            <i class="fas fa-plus-circle"></i>
+                            <input type="text" id="compare-input" class="compare-input" placeholder="输入材料名称，回车添加对比..." onkeypress="if(event.key==='Enter')addCompareMaterial()">
+                        </div>
+                    </div>
+                    <div class="selected-materials" id="selected-materials">
+                        <span class="selected-label">已选材料：</span>
+                    </div>
+                </div>
+
+                <div class="compare-body">
+                    <div class="compare-sidebar">
+                        <h4>选择地区</h4>
+                        <div class="city-checkboxes" id="city-checkboxes">
+                            <label class="checkbox-label">
+                                <input type="checkbox" value="all" checked onchange="toggleAllCities(this)"> 全选
+                            </label>
+                        </div>
+                        <button class="compare-action-btn" onclick="performCompare()">
+                            <i class="fas fa-chart-bar"></i> 开始对比
+                        </button>
+                    </div>
+
+                    <div class="compare-content">
+                        <div class="compare-table-wrapper">
+                            <table class="data-table compare-table" id="compare-table">
+                                <thead id="compare-table-head">
+                                    <tr><th class="empty-state">请先添加材料并选择地区后点击"开始对比"</th></tr>
+                                </thead>
+                                <tbody id="compare-table-body">
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="chart-container" id="compare-chart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 工作台页 -->
+        <div id="page-workspace" class="page hidden">
+            <div class="workspace-container">
+                <div class="workspace-sidebar">
+                    <ul class="workspace-menu">
+                        <li class="workspace-menu-item active" data-tab="favorites" onclick="switchWorkspaceTab('favorites')">
+                            <i class="fas fa-star"></i> 我的收藏
+                        </li>
+                        <li class="workspace-menu-item" data-tab="pricelists" onclick="switchWorkspaceTab('pricelists')">
+                            <i class="fas fa-list-alt"></i> 我的价目表
+                        </li>
+                        <li class="workspace-menu-item" data-tab="import" onclick="switchWorkspaceTab('import')">
+                            <i class="fas fa-upload"></i> 手动导入
+                        </li>
+                        <li class="workspace-menu-item" data-tab="export" onclick="switchWorkspaceTab('export')">
+                            <i class="fas fa-download"></i> 导出数据
+                        </li>
+                    </ul>
+                </div>
+                <div class="workspace-content">
+                    <!-- 我的收藏 -->
+                    <div id="ws-favorites" class="ws-panel active">
+                        <div class="ws-panel-header">
+                            <h3>我的收藏</h3>
+                            <button class="primary-btn" onclick="showAddFavoriteModal()"><i class="fas fa-plus"></i> 添加收藏</button>
+                        </div>
+                        <div id="favorites-list" class="favorites-grid">
+                            <div class="loading-skeleton"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
+                        </div>
+                    </div>
+
+                    <!-- 我的价目表 -->
+                    <div id="ws-pricelists" class="ws-panel">
+                        <div class="ws-panel-header">
+                            <h3>我的价目表</h3>
+                            <button class="primary-btn" onclick="showCreatePriceListModal()"><i class="fas fa-plus"></i> 新建价目表</button>
+                        </div>
+                        <div id="pricelists-grid" class="pricelists-grid">
+                            <div class="loading-skeleton"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
+                        </div>
+                    </div>
+
+                    <!-- 手动导入 -->
+                    <div id="ws-import" class="ws-panel">
+                        <div class="ws-panel-header">
+                            <h3>手动导入</h3>
+                        </div>
+                        <div class="import-area">
+                            <div class="upload-zone" id="upload-zone">
+                                <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                                <p class="upload-text">拖拽文件到此处，或点击选择文件</p>
+                                <p class="upload-hint">支持 .xls, .xlsx, .pdf 格式</p>
+                                <input type="file" id="import-file-input" class="file-input" accept=".xls,.xlsx,.pdf" onchange="handleFileSelect(this)">
+                            </div>
+                            <div class="import-options">
+                                <div class="form-group">
+                                    <label>目标市州：</label>
+                                    <select id="import-city" class="filter-select">
+                                        <option value="">请选择市州</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>期刊日期：</label>
+                                    <input type="month" id="import-date" class="filter-input">
+                                </div>
+                                <div class="form-group">
+                                    <label>期号：</label>
+                                    <input type="text" id="import-number" class="filter-input" placeholder="如：2024年第3期">
+                                </div>
+                                <button class="primary-btn" id="import-btn" onclick="performImport()" disabled>
+                                    <i class="fas fa-upload"></i> 开始导入
+                                </button>
+                            </div>
+                            <div class="import-result" id="import-result"></div>
+                        </div>
+                    </div>
+
+                    <!-- 导出数据 -->
+                    <div id="ws-export" class="ws-panel">
+                        <div class="ws-panel-header">
+                            <h3>导出数据</h3>
+                        </div>
+                        <div class="export-form">
+                            <div class="form-group">
+                                <label>关键词：</label>
+                                <input type="text" id="export-keyword" class="filter-input" placeholder="材料名称关键词">
+                            </div>
+                            <div class="form-group">
+                                <label>地区：</label>
+                                <select id="export-city" class="filter-select">
+                                    <option value="">全部地区</option>
+                                </select>
+                            </div>
+                            <button class="primary-btn" onclick="performExport()">
+                                <i class="fas fa-download"></i> 导出Excel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 模态框容器 -->
+    <div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 id="modal-title">提示</h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Toast提示 -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
