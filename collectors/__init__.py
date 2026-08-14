@@ -57,6 +57,11 @@ def get_collector(city_name):
     print(f"[采集器] {city_name}: 未配置领材网账号，请使用 --upload 手动上传PDF/Excel")
 
 
+def get_all_available_cities():
+    """返回所有可采集的市州列表"""
+    return LINGCAI_CITIES[:]
+
+
 # ── N10 可用性检查（只检测一次，结果缓存）────────────────────
 _n10_cache = None
 

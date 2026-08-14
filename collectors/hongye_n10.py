@@ -364,6 +364,7 @@ class HongyeN10Collector:
             result.setdefault(city, []).append({
                 "issue_date": p.get('issue_date', ''),
                 "qkid":       p['qkid'],
+                "year":       p.get('year', ''),
                 "items":      items,
             })
 

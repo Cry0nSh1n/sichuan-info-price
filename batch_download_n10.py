@@ -33,8 +33,11 @@ def get_existing_db3_ids():
     return existing
 
 
-def get_download_tasks():
-    """从LOCALMASTER.DB3读取需要下载的任务"""
+def get_download_tasks(min_year=None):
+    """从LOCALMASTER.DB3读取需要下载的任务
+    
+    min_year: 可选，只下载该年份及之后的数据（如 min_year=2025 只下载2025+）
+    """
     if not LOCAL_MASTER.exists():
         print(f"[错误] 找不到 {LOCAL_MASTER}")
         sys.exit(1)
@@ -46,11 +49,25 @@ def get_download_tasks():
     conn.close()
     
     tasks = []
+    skipped_year = 0
     for qkid, url, expected_md5 in rows:
         # 检查本地是否已存在（通过文件名匹配）
         db3_path = MATERI_DIR / f"{qkid}.db3"
         if db3_path.exists() and db3_path.stat().st_size > 0:
             continue  # 已下载，跳过
+        
+        # 年份过滤：url格式 clkwj_sc_n10/{year}/{city_code}/{qkid}.zip
+        if min_year:
+            parts = url.split('/')
+            if len(parts) >= 2:
+                try:
+                    year = int(parts[1])
+                    if year < min_year:
+                        skipped_year += 1
+                        continue
+                except ValueError:
+                    pass
+        
         full_url = BASE_URL + url
         tasks.append({
             'qkid': qkid,
@@ -58,6 +75,10 @@ def get_download_tasks():
             'md5': expected_md5,
             'db3_path': db3_path,
         })
+    
+    if skipped_year > 0:
+        print(f"[过滤] 跳过 {min_year} 年以前的 {skipped_year} 个文件")
+    
     return tasks
 
 
@@ -116,7 +137,7 @@ def download_one(task):
     return qkid, 'fail', "未知错误"
 
 
-def main():
+def main(min_year=None):
     print("=" * 60)
     print("  宏业N10 信息价数据批量下载工具")
     print("=" * 60)
@@ -124,13 +145,15 @@ def main():
     # 检查环境
     print(f"\n安装目录: {INSTALL_DIR}")
     print(f"数据目录: {MATERI_DIR}")
+    if min_year:
+        print(f"年份过滤: {min_year}年及之后")
     
     # 统计已下载
     existing = get_existing_db3_ids()
     print(f"\n已下载: {len(existing)} 个db3文件")
     
     # 获取下载任务
-    tasks = get_download_tasks()
+    tasks = get_download_tasks(min_year=min_year)
     print(f"待下载: {len(tasks)} 个文件")
     
     if not tasks:
@@ -189,4 +212,18 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description="宏业N10信息价批量下载")
+    parser.add_argument("--min-year", type=int, default=None,
+                        help="只下载指定年份及之后的数据（如 --min-year 2025）")
+    parser.add_argument("--years", type=int, default=None,
+                        help="只下载最近N年的数据（如 --years 2）")
+    args = parser.parse_args()
+
+    min_year = args.min_year
+    if args.years and not min_year:
+        from datetime import datetime
+        min_year = datetime.now().year - args.years + 1
+        print(f"[设置] 只下载最近{args.years}年（{min_year}年及之后）的数据")
+
+    main(min_year=min_year)

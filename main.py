@@ -312,6 +312,39 @@ def check_credentials():
     return True
 
 
+def _ask_year_range():
+    """询问用户要下载哪个年份范围，返回 min_year（None 表示全部）"""
+    current_year = datetime.now().year
+    print()
+    print("  选择下载年份范围：")
+    print(f"  [a] 全部年份（数据量较大）")
+    print(f"  [b] 最近2年（{current_year-1}-{current_year}）")
+    print(f"  [c] 最近3年（{current_year-2}-{current_year}）")
+    print(f"  [d] 自定义（输入起始年份）")
+    print()
+    yc = input("  请选择 [a/b/c/d]（默认 b）: ").strip().lower() or "b"
+
+    if yc == "a":
+        return None
+    elif yc == "b":
+        return current_year - 1
+    elif yc == "c":
+        return current_year - 2
+    elif yc == "d":
+        try:
+            y = int(input(f"  请输入起始年份（2000-{current_year}）: ").strip())
+            if 2000 <= y <= current_year:
+                return y
+            print("  年份超出范围，使用默认最近2年")
+            return current_year - 1
+        except ValueError:
+            print("  输入无效，使用默认最近2年")
+            return current_year - 1
+    else:
+        print("  无效选择，使用默认最近2年")
+        return current_year - 1
+
+
 def first_run_wizard():
     """首次启动交互向导：让用户选择下载范围"""
     marker = os.path.join(os.path.dirname(__file__), "data", ".setup_done")
@@ -325,16 +358,17 @@ def first_run_wizard():
     print()
     print("  检测到宏业N10已安装，是否现在下载信息价数据？")
     print()
-    print("  [1] 下载全部信息价（推荐，覆盖所有城市）")
-    print("  [2] 选择特定城市下载")
+    print("  [1] 下载全部信息价（覆盖所有城市、所有年份）")
+    print("  [2] 自选城市和年份下载")
     print("  [3] 稍后再说")
     print()
 
     choice = input("  请选择 [1/2/3]: ").strip()
 
     if choice == "1":
-        print("\n  开始下载全部信息价...\n")
-        run_n10_collect()
+        min_year = _ask_year_range()
+        print(f"\n  开始下载信息价（{'全部年份' if not min_year else str(min_year) + '年起'}）...\n")
+        run_n10_collect(min_year=min_year)
 
     elif choice == "2":
         try:
@@ -370,7 +404,8 @@ def first_run_wizard():
                     if not selected:
                         print("  无效选择，跳过下载")
                     else:
-                        print(f"\n  已选择: {', '.join(c['city_name'] for c in selected)}")
+                        print(f"\n  已选择城市: {', '.join(c['city_name'] for c in selected)}")
+                        min_year = _ask_year_range()
                         print()
                         city_codes = [c['city_code'] for c in selected]
                         collector.download_missing(
@@ -378,7 +413,8 @@ def first_run_wizard():
                         )
                         print("\n  下载完成，正在写入数据库...")
                         run_n10_collect(
-                            cities=[c['city_name'] for c in selected]
+                            cities=[c['city_name'] for c in selected],
+                            min_year=min_year,
                         )
                 except (ValueError, IndexError) as e:
                     print(f"  输入错误: {e}，跳过下载")
@@ -388,8 +424,8 @@ def first_run_wizard():
 
     elif choice == "3":
         print("\n  稍后可通过以下命令手动下载：")
-        print("    python main.py --n10          # 全量下载")
-        print("    python batch_download_n10.py  # 独立下载工具")
+        print("    python main.py --n10                 # 全量下载")
+        print("    python batch_download_n10.py --years 2  # 只下载最近2年")
 
     else:
         print("  无效选择，跳过")
@@ -593,7 +629,7 @@ def main():
 
 # ── 宏业N10采集流程 ────────────────────────────────────────────
 
-def run_n10_collect(cities=None):
+def run_n10_collect(cities=None, min_year=None):
     """通过宏业N10公开源采集信息价（最优方案，无需账号）。
     
     流程：
@@ -603,6 +639,7 @@ def run_n10_collect(cities=None):
     
     参数:
         cities: 市州列表，默认全部已覆盖城市
+        min_year: 只导入该年份及之后的数据
     """
     from collectors.hongye_n10 import HongyeN10Collector
     
@@ -631,6 +668,21 @@ def run_n10_collect(cities=None):
     # 第二步：读取价格数据
     print(f"\n[2/3] 读取价格数据...")
     all_prices = collector.read_all_prices(periods)
+    # 按年份过滤
+    if min_year:
+        filtered_count = 0
+        for city, issues in all_prices.items():
+            original_len = len(issues)
+            all_prices[city] = [
+                i for i in issues
+                if i.get('year', '') and int(i['year']) >= min_year
+                or not i.get('year')  # 保留无年份信息的
+            ]
+            filtered_count += original_len - len(all_prices[city])
+        # 清除空城市
+        all_prices = {k: v for k, v in all_prices.items() if v}
+        if filtered_count:
+            print(f"  年份过滤({min_year}年+): 跳过 {filtered_count} 期")
     print(f"  已获取 {len(all_prices)} 个城市数据")
     
     # 第三步：写入数据库
